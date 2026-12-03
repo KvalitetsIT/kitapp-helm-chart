@@ -9,6 +9,12 @@ metadata:
   {{- if and (eq .Values.route.type "HTTPRoute") .Values.route.clusterIssuer }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.route.clusterIssuer | quote }}
+    {{- with (.Values.route.privateKey).algorithm }}
+    cert-manager.io/private-key-algorithm: {{ . | quote }}
+    {{- end }}
+    {{- with (.Values.route.privateKey).size }}
+    cert-manager.io/private-key-size: {{ . | toString | quote }}
+    {{- end }}
   {{- end }}
 spec:
   parentRef:
