@@ -1,0 +1,16 @@
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - app.local
+  # Override the default ECDSA P-256 key
+  privateKey:
+    algorithm: RSA
+    size: 3072

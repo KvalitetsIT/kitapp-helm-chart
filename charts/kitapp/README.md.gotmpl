@@ -110,6 +110,13 @@ The backend is automatically wired to the chart's own Service.
 {{ .Files.Get "ci/gateway-values.yaml" | trim }}
 ```
 
+cert-manager issues an ECDSA P-256 key by default (`route.privateKey`), so the Let's Encrypt chain contains no RSA 2048 key.
+Override it if needed. RSA must be at least 3072 bits, and Let's Encrypt still signs RSA keys with an RSA 2048 intermediate:
+
+```yaml
+{{ .Files.Get "ci/private-key-values.yaml" | trim }}
+```
+
 To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
 
 ```yaml

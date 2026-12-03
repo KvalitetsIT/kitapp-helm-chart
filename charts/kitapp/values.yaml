@@ -423,6 +423,21 @@ route:
   # @section -- Route
   clusterIssuer: letsencrypt-prod-istio
 
+  # -- Private key for the cert-manager certificate, set as `cert-manager.io/private-key-*` annotations on the ListenerSet.
+  # ECDSA keys get a Let's Encrypt ECDSA intermediate, so no RSA 2048 key is in the chain. HTTPRoute only.
+  # The ingressgateway chart denies Certificates from the Istio issuers with RSA below 3072 or no key set.
+  # @default -- see values.yaml
+  # @section -- Route
+  privateKey:
+    # -- Key algorithm: `ECDSA`, `RSA` or `Ed25519`. `""` omits the annotation (cert-manager default RSA).
+    # @default -- ECDSA
+    # @section -- Route
+    algorithm: ECDSA
+    # -- Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA. `""` omits the annotation.
+    # @default -- 256
+    # @section -- Route
+    size: 256
+
   # -- Explicit HTTPRoute rules prepended before the catch-all. HTTPRoute only.
   # @default -- []
   # @section -- Route

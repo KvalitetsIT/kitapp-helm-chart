@@ -125,6 +125,9 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 | route.gateway.namespace | string | istio-ingress | Namespace of the Gateway. |
 | route.gateway.sectionName | string | "" | If set, skip ListenerSet creation and attach the route directly to this Gateway listener section. |
 | route.clusterIssuer | string | letsencrypt-prod-istio | Cert-manager ClusterIssuer for auto-TLS on the ListenerSet. HTTPRoute only. |
+| route.privateKey | object | see values.yaml | Private key for the cert-manager certificate, set as `cert-manager.io/private-key-*` annotations on the ListenerSet. ECDSA keys get a Let's Encrypt ECDSA intermediate, so no RSA 2048 key is in the chain. HTTPRoute only. The ingressgateway chart denies Certificates from the Istio issuers with RSA below 3072 or no key set. |
+| route.privateKey.algorithm | string | ECDSA | Key algorithm: `ECDSA`, `RSA` or `Ed25519`. `""` omits the annotation (cert-manager default RSA). |
+| route.privateKey.size | int | 256 | Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA. `""` omits the annotation. |
 | route.rules | list | [] | Explicit HTTPRoute rules prepended before the catch-all. HTTPRoute only. |
 | route.authorizationPolicies | object | {} | Istio AuthorizationPolicy resources keyed by name. Supports IP-based (remoteIpBlocks), path-based, and source-identity (principals) rules. |
 | route.requestAuthentications | object | {} | Istio RequestAuthentication resources keyed by name. HTTPRoute only - requires decrypted traffic. Use to require and validate JWTs from an OIDC provider (e.g. Keycloak). |
@@ -462,6 +465,28 @@ route:
   enabled: true
   hostnames:
     - app.local
+```
+
+cert-manager issues an ECDSA P-256 key by default (`route.privateKey`), so the Let's Encrypt chain contains no RSA 2048 key.
+Override it if needed. RSA must be at least 3072 bits, and Let's Encrypt still signs RSA keys with an RSA 2048 intermediate:
+
+```yaml
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - app.local
+  # Override the default ECDSA P-256 key
+  privateKey:
+    algorithm: RSA
+    size: 3072
 ```
 
 To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
