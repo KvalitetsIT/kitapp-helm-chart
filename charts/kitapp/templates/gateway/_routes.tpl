@@ -15,7 +15,7 @@ Takes a dict with "root" and "port" (the route's own port, may be empty).
 {{- end -}}
 
 {{/*
-Defaults for fields a routes entry leaves out. Kept equal to the defaults of the deprecated route key.
+Defaults for fields a routes entry leaves out. Kept equal to the route defaults in values.yaml.
 */}}
 {{- define "kitapp.gateway.routeDefaults" -}}
 type: HTTPRoute
@@ -29,9 +29,9 @@ rules: []
 {{- end -}}
 
 {{/*
-Normalizes one route (the deprecated route key or a routes entry) into a flat dict.
+Normalizes one route (route or a routes entry) into a flat dict. Both share the same schema.
 Fields a routes entry leaves out fall back to kitapp.gateway.routeDefaults.
-Takes a dict with "root", "key" ("" for the route key) and "route".
+Takes a dict with "root", "key" ("" for route) and "route".
 */}}
 {{- define "kitapp.gateway.normalizeRoute" -}}
 {{- $root := .root -}}
@@ -55,6 +55,8 @@ Takes a dict with "root", "key" ("" for the route key) and "route".
       "clusterIssuer" (ternary $r.clusterIssuer $base.clusterIssuer (hasKey $r "clusterIssuer"))
       "exposeMetrics" (ternary $r.exposeMetrics $base.exposeMetrics (hasKey $r "exposeMetrics"))
       "rules" ((ternary $r.rules $base.rules (hasKey $r "rules")) | default list)
+      "authorizationPolicies" ($r.authorizationPolicies | default dict)
+      "requestAuthentications" ($r.requestAuthentications | default dict)
 -}}
 {{- toYaml $out -}}
 {{- end -}}

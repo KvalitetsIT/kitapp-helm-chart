@@ -1,4 +1,3 @@
-{{- if (include "kitapp.gateway.routes" . | fromYaml).items }}
 {{- range $policyName, $policy := include "kitapp.gateway.authorizationPolicies" . | fromYaml }}
 {{- if $policy }}
 ---
@@ -10,6 +9,5 @@ spec:
   action: {{ $policy.action | default "ALLOW" | quote }}
   rules:
     {{- toYaml $policy.rules | nindent 4 }}
-{{- end }}
 {{- end }}
 {{- end }}

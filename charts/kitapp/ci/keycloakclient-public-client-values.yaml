@@ -5,10 +5,10 @@ image:
 applicationPort:
   port: 8080
 
-routes:
-  public:
-    hostnames:
-      - app.example.com
+route:
+  enabled: true
+  hostnames:
+    - app.example.com
 
 oauth2:
   enabled: true

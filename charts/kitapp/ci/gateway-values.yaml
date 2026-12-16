@@ -6,7 +6,7 @@ applicationPort:
   name: http
   port: 8080
 
-routes:
-  public:
-    hostnames:
-      - app.local
+route:
+  enabled: true
+  hostnames:
+    - app.local

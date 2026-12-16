@@ -75,23 +75,28 @@
 {{- end -}}
 
 {{- define "kitapp.validate.gateway" -}}
-  {{- range $name, $_ := .Values.route.authorizationPolicies -}}
-    {{- if hasKey ($.Values.authorizationPolicies | default dict) $name -}}
-      {{- fail (printf "authorization policy '%s' is set in both values.authorizationPolicies and values.route.authorizationPolicies (deprecated) - keep it in authorizationPolicies only" $name) -}}
-    {{- end -}}
-  {{- end -}}
-  {{- range $name, $_ := .Values.route.requestAuthentications -}}
-    {{- if hasKey ($.Values.requestAuthentications | default dict) $name -}}
-      {{- fail (printf "request authentication '%s' is set in both values.requestAuthentications and values.route.requestAuthentications (deprecated) - keep it in requestAuthentications only" $name) -}}
-    {{- end -}}
-  {{- end -}}
   {{- range $key, $_ := .Values.routes -}}
     {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $key) -}}
       {{- fail (printf "values.routes key '%s' must be lowercase letters, digits and '-' (it is used in resource names)" $key) -}}
     {{- end -}}
   {{- end -}}
   {{- $seen := dict -}}
+  {{- $policies := dict -}}
+  {{- $auths := dict -}}
   {{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items -}}
+    {{- /* Policies target the app Service and are named <release>-<name>, so names must be unique across routes. */ -}}
+    {{- range $name, $_ := $r.authorizationPolicies -}}
+      {{- if hasKey $policies $name -}}
+        {{- fail (printf "authorization policy '%s' is set in both values.%s and values.%s - policy names must be unique across route and routes" $name (get $policies $name) $r.source) -}}
+      {{- end -}}
+      {{- $_ := set $policies $name $r.source -}}
+    {{- end -}}
+    {{- range $name, $_ := $r.requestAuthentications -}}
+      {{- if hasKey $auths $name -}}
+        {{- fail (printf "request authentication '%s' is set in both values.%s and values.%s - names must be unique across route and routes" $name (get $auths $name) $r.source) -}}
+      {{- end -}}
+      {{- $_ := set $auths $name $r.source -}}
+    {{- end -}}
     {{- $when := ternary "route.enabled=true" (printf "%s is set" $r.source) (eq $r.source "route") -}}
     {{- if not (has $r.type (list "HTTPRoute" "TLSRoute")) -}}
       {{- fail (printf "values.%s.type must be HTTPRoute or TLSRoute" $r.source) -}}

@@ -1,4 +1,3 @@
-{{- if (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames }}
 {{- range $authName, $auth := include "kitapp.gateway.requestAuthentications" . | fromYaml }}
 {{- if $auth }}
 ---
@@ -9,6 +8,5 @@ spec:
   {{- include "kitapp.gateway.serviceTargetRefs" $ | nindent 2 }}
   jwtRules:
     {{- toYaml $auth.jwtRules | nindent 4 }}
-{{- end }}
 {{- end }}
 {{- end }}

@@ -1,5 +1,0 @@
-{{- if or .Values.route.enabled .Values.route.authorizationPolicies .Values.route.requestAuthentications }}
-DEPRECATION: the `route` value is deprecated and will be removed in a future major release.
-Move it to `routes` (and `route.authorizationPolicies` / `route.requestAuthentications` to the
-top-level `authorizationPolicies` / `requestAuthentications`). See the chart README, "Migrating from route".
-{{- end }}

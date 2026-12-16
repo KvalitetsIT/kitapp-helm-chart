@@ -1,4 +1,4 @@
-# Covers the deprecated route key together with routes. Not used in the README.
+# Covers route together with routes, each with its own policies. Not used in the README.
 image:
   repository: docker.io/mccutchen/go-httpbin
   tag: "2.23.0"
@@ -28,12 +28,11 @@ routes:
       - my-app.example.com
     gateway:
       sectionName: https-public
-
-authorizationPolicies:
-  block-metrics:
-    action: DENY
-    rules:
-      - to:
-          - operation:
-              paths:
-                - /metrics
+    authorizationPolicies:
+      block-metrics:
+        action: DENY
+        rules:
+          - to:
+              - operation:
+                  paths:
+                    - /metrics

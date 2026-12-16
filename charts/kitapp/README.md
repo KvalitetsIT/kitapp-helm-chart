@@ -114,8 +114,8 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| route | object | see values.yaml | Deprecated: use `routes` instead. A single Gateway API route, still supported for existing releases. It renders the same resources as a `routes` entry, named after the release without a suffix. `route.authorizationPolicies` and `route.requestAuthentications` are deprecated in favour of the top-level `authorizationPolicies` and `requestAuthentications`. |
-| route.enabled | bool | false | Deprecated: use `routes` instead. Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies). |
+| route | object | see values.yaml | Gateway API route settings. |
+| route.enabled | bool | false | Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies). |
 | route.type | string | HTTPRoute | Route type. Supports HTTPRoute or TLSRoute. |
 | route.exposeMetrics | bool | false | Expose the metrics path (metrics.path) via the HTTPRoute. Set to false to block external access to metrics. When false, a PathPrefix rule for metrics.path with no backends is prepended before the catch-all. Istio returns 404 for empty backendRefs: https://github.com/istio/istio/blob/2ca2c3cbf76713c720d22b57e6995bdd5ad65153/pilot/pkg/config/kube/gateway/conversion.go#L231-L235 HTTPRoute only. |
 | route.hostnames | list | [] | Public hostname(s) for the HTTPRoute and ListenerSet. The first hostname is also used to auto-populate oauth2-proxy redirect_url. |
@@ -128,9 +128,7 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 | route.rules | list | [] | Explicit HTTPRoute rules prepended before the catch-all. HTTPRoute only. |
 | route.authorizationPolicies | object | {} | Istio AuthorizationPolicy resources keyed by name. Supports IP-based (remoteIpBlocks), path-based, and source-identity (principals) rules. |
 | route.requestAuthentications | object | {} | Istio RequestAuthentication resources keyed by name. HTTPRoute only - requires decrypted traffic. Use to require and validate JWTs from an OIDC provider (e.g. Keycloak). |
-| routes | object | {} | Gateway API routes keyed by name. Each entry renders an HTTPRoute or TLSRoute, plus a ListenerSet unless `gateway.sectionName` is set. Use several entries to expose the app on more hostnames or Gateway listeners, e.g. one entry per listener. Resources are named `<release>-<key>`. Each entry takes: `hostnames` (required), `type` (HTTPRoute or TLSRoute, default HTTPRoute), `port` (default applicationPort.port, or oauth2.proxyPort when oauth2.enabled=true), `gateway.name` (default ingressgateway), `gateway.namespace` (default istio-ingress), `gateway.sectionName` (attach to this Gateway listener instead of creating a ListenerSet), `clusterIssuer` (cert-manager ClusterIssuer for the ListenerSet, default letsencrypt-prod-istio, HTTPRoute only), `exposeMetrics` (default false, HTTPRoute only), `rules` (HTTPRoute rules prepended before the catch-all, HTTPRoute only) and `enabled` (default true). A hostname may only be used by one route across `route` and `routes`. |
-| authorizationPolicies | object | {} | Istio AuthorizationPolicy resources keyed by name, targeting the app Service. Supports IP-based (remoteIpBlocks), path-based, and source-identity (principals) rules. Rendered when at least one route is rendered. |
-| requestAuthentications | object | {} | Istio RequestAuthentication resources keyed by name, targeting the app Service. Requires decrypted traffic. Use to require and validate JWTs from an OIDC provider (e.g. Keycloak). Rendered when at least one HTTPRoute is rendered. |
+| routes | object | {} | Additional Gateway API routes keyed by name, with the same schema as `route`. Use them when the app must answer on hostnames from more than one Gateway listener, e.g. one entry per listener. Each entry renders its own HTTPRoute or TLSRoute (plus a ListenerSet unless `gateway.sectionName` is set), named `<release>-<key>`. Fields an entry leaves out use the defaults shown under `route`, not the values set there; `hostnames` is required and `enabled` defaults to true. Can be used with or without `route`. A hostname, and a policy name, may only be used once across `route` and `routes`. |
 
 ### OAuth2
 
@@ -197,7 +195,8 @@ This chart deploys a generic Kubernetes `Deployment` with a `Service` and option
 - `image.repository` and one of `image.tag` or `image.digest` must be set
 - `applicationPort.port` must be set (defaults to `8080`)
 - when `oauth2.enabled=true`: `oauth2.realm`, `oauth2.issuerUrl`, and `oauth2.existingSecret` are required
-- each `routes` entry must set `hostnames`; a hostname may only be used by one route
+- when `route.enabled=true`: `route.hostnames` and `route.gateway.name` must be set
+- each `routes` entry must set `hostnames`; a hostname may only be used by one route across `route` and `routes`
 
 ### Image digests (recommended)
 
@@ -449,8 +448,8 @@ volumes:
 
 ### Expose via Gateway API
 
-Add an entry under `routes` to create an HTTPRoute and ListenerSet (with auto-TLS via cert-manager).
-The backend is automatically wired to the chart's own Service. Resources are named `<release>-<key>`.
+Enable `route` to create an HTTPRoute and ListenerSet (with auto-TLS via cert-manager).
+The backend is automatically wired to the chart's own Service.
 
 ```yaml
 image:
@@ -461,28 +460,27 @@ applicationPort:
   name: http
   port: 8080
 
-routes:
-  public:
-    hostnames:
-      - app.local
+route:
+  enabled: true
+  hostnames:
+    - app.local
 ```
 
-To skip ListenerSet creation and attach directly to an existing Gateway listener, set `gateway.sectionName`:
+To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
 
 ```yaml
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
-    gateway:
-      sectionName: https-my-app
+route:
+  gateway:
+    sectionName: https-my-app
 ```
 
 ### Multiple routes
 
-Use one `routes` entry per Gateway listener when the app must answer on hostnames that belong to different
-listeners, for example an internal and a public domain with their own wildcard certificates. Each entry renders
-its own route with its own `gateway`, `port`, `rules` and `exposeMetrics` settings.
+`route` attaches to one Gateway listener. When the app must answer on hostnames that belong to different
+listeners, for example an internal and a public domain with their own wildcard certificates, add entries under
+`routes`. Entries have the same schema as `route`, are rendered by the same templates, and are named
+`<release>-<key>`. Fields an entry leaves out use the chart defaults; `enabled` defaults to true.
+`routes` can be used on its own or next to `route`.
 
 ```yaml
 image:
@@ -512,37 +510,11 @@ routes:
         backendRefs: []
 ```
 
-A hostname may only be used by one route; the chart fails to render when the same hostname appears in two
-entries, or in both `route` and `routes`. Set `enabled: false` on an entry to skip it.
-
-### Migrating from route
-
-`route` is deprecated and will be removed in a future major release. It still works, and can be combined with
-`routes` while migrating. To migrate, move the settings into a `routes` entry and drop `enabled`:
-
-```yaml
-# Before
-route:
-  enabled: true
-  hostnames:
-    - my-app.example.com
-  authorizationPolicies: {}
-
-# After
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
-authorizationPolicies: {}
-```
-
-The route and ListenerSet are renamed from `<release>` to `<release>-<key>`, so they are recreated on the next sync.
-`route.authorizationPolicies` and `route.requestAuthentications` move to the top-level `authorizationPolicies`
-and `requestAuthentications`.
+The chart fails to render when the same hostname, or the same policy name, is used in more than one route.
 
 ### TLSRoute
 
-For passthrough TLS (e.g. gRPC-TLS or raw TCP), set `type: TLSRoute` on a `routes` entry.
+For passthrough TLS (e.g. gRPC-TLS or raw TCP), use `route.type: TLSRoute`.
 No ListenerSet or cert-manager is involved.
 
 ```yaml
@@ -554,18 +526,18 @@ applicationPort:
   name: https
   port: 8443
 
-routes:
-  public:
-    type: TLSRoute
-    hostnames:
-      - app.local
+route:
+  enabled: true
+  type: TLSRoute
+  hostnames:
+    - app.local
 ```
 
 ### Authorization policies and JWT validation
 
-Use `authorizationPolicies` to create Istio `AuthorizationPolicy` resources targeting the app Service.
-Use `requestAuthentications` to create Istio `RequestAuthentication` resources that validate JWTs
-from an OIDC provider such as Keycloak. Both are rendered only when at least one route is rendered.
+Use `route.authorizationPolicies` to create Istio `AuthorizationPolicy` resources targeting the app Service.
+Use `route.requestAuthentications` to create Istio `RequestAuthentication` resources that validate JWTs
+from an OIDC provider such as Keycloak.
 
 ```yaml
 image:
@@ -576,42 +548,40 @@ applicationPort:
   name: http
   port: 8080
 
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
-
-authorizationPolicies:
-  block-metrics:
-    action: DENY
-    rules:
-      - to:
-          - operation:
-              paths:
-                - /metrics
-  ip-allowlist:
-    action: ALLOW
-    rules:
-      - from:
-          - source:
-              remoteIpBlocks:
-                - "10.0.0.0/8"
-  mesh-only:
-    action: ALLOW
-    rules:
-      - from:
-          - source:
-              principals:
-                - "cluster.local/ns/frontend/sa/frontend"
-
-requestAuthentications:
-  keycloak:
-    jwtRules:
-      - issuer: https://keycloak.example.com/realms/myrealm
-        jwksUri: https://keycloak.example.com/realms/myrealm/protocol/openid-connect/certs
-        audiences:
-          - my-app
-        forwardOriginalToken: false
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
+  authorizationPolicies:
+    block-metrics:
+      action: DENY
+      rules:
+        - to:
+            - operation:
+                paths:
+                  - /metrics
+    ip-allowlist:
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                remoteIpBlocks:
+                  - "10.0.0.0/8"
+    mesh-only:
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                principals:
+                  - "cluster.local/ns/frontend/sa/frontend"
+  requestAuthentications:
+    keycloak:
+      jwtRules:
+        - issuer: https://keycloak.example.com/realms/myrealm
+          jwksUri: https://keycloak.example.com/realms/myrealm/protocol/openid-connect/certs
+          audiences:
+            - my-app
+          forwardOriginalToken: false
 ```
 
 ### Security context
@@ -680,10 +650,10 @@ oauth2:
   issuerUrl: https://keycloak.example.com
   realm: my-realm
 
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
 ```
 
 Use `oauth2.sidecar` and `oauth2.providerCA` for advanced injector annotations:
@@ -725,10 +695,10 @@ oauth2:
     configMap: oidc-provider-ca
     key: ca.crt
 
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
 ```
 
 #### Alpha config
@@ -782,10 +752,10 @@ oauth2:
           path: /
           uri: http://127.0.0.1:8080
 
-routes:
-  public:
-    hostnames:
-      - my-app.example.com
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
 ```
 
 #### Keycloak client provisioning
@@ -832,10 +802,10 @@ image:
 applicationPort:
   port: 8080
 
-routes:
-  public:
-    hostnames:
-      - app.example.com
+route:
+  enabled: true
+  hostnames:
+    - app.example.com
 
 oauth2:
   enabled: true
@@ -848,10 +818,10 @@ oauth2:
 
 #### Route + OAuth2
 
-When `routes` (or the deprecated `route`) and `oauth2.enabled=true` are both set, the chart automatically:
-- Routes each HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
+When both `route.enabled=true` (or `routes`) and `oauth2.enabled=true`, the chart automatically:
+- Routes the HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
 - Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap, where the
-  first hostname is taken from the first HTTPRoute (`route`, then `routes` entries sorted by key)
+  first hostname comes from `route`, or else from the first `routes` entry by key
 - Sets `cookie_domains` and `whitelist_domains` to the hostnames of all HTTPRoutes
 
 Both are shown combined in [`ci/oauth2-minimal-values.yaml`](ci/oauth2-minimal-values.yaml).

@@ -6,8 +6,8 @@ applicationPort:
   name: https
   port: 8443
 
-routes:
-  public:
-    type: TLSRoute
-    hostnames:
-      - app.local
+route:
+  enabled: true
+  type: TLSRoute
+  hostnames:
+    - app.local
