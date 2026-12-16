@@ -52,7 +52,11 @@ data:
     {{- end }}
 
     {{- with (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames }}
+    {{- /* A fixed redirect_url sends every login back to one host, so the cookie is never set on the others.
+         With several hostnames oauth2-proxy derives the callback from the request host instead (reverse_proxy = true). */}}
+    {{- if eq (len .) 1 }}
     redirect_url = "https://{{ first . }}/oauth2/callback"
+    {{- end }}
     cookie_domains = {{ . | toJson }}
     whitelist_domains = {{ . | toJson }}
     {{- end }}

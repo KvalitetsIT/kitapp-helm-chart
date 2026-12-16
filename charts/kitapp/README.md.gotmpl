@@ -252,8 +252,9 @@ in the [KvalitetsIT templates chart](https://github.com/KvalitetsIT/helm-templat
 
 When both `route.enabled=true` (or `routes`) and `oauth2.enabled=true`, the chart automatically:
 - Routes the HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
-- Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap, where the
-  first hostname comes from `route`, or else from the first `routes` entry by key
+- Injects `redirect_url = https://<hostname>/oauth2/callback` into the oauth2-proxy ConfigMap when there is
+  exactly one HTTPRoute hostname. With several hostnames (across `route` and `routes`) it is left out, so
+  oauth2-proxy builds the callback from the host of the request and login works on every hostname
 - Sets `cookie_domains` and `whitelist_domains` to the hostnames of all HTTPRoutes
 
 Both are shown combined in [`ci/oauth2-minimal-values.yaml`](ci/oauth2-minimal-values.yaml).

@@ -390,7 +390,7 @@ route:
   exposeMetrics: false
 
   # -- Public hostname(s) for the HTTPRoute and ListenerSet.
-  # The first hostname is also used to auto-populate oauth2-proxy redirect_url.
+  # With oauth2 and exactly one HTTPRoute hostname, it is also used as the oauth2-proxy redirect_url.
   # @default -- []
   # @section -- Route
   hostnames: []

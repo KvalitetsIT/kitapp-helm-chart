@@ -118,7 +118,7 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 | route.enabled | bool | false | Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies). |
 | route.type | string | HTTPRoute | Route type. Supports HTTPRoute or TLSRoute. |
 | route.exposeMetrics | bool | false | Expose the metrics path (metrics.path) via the HTTPRoute. Set to false to block external access to metrics. When false, a PathPrefix rule for metrics.path with no backends is prepended before the catch-all. Istio returns 404 for empty backendRefs: https://github.com/istio/istio/blob/2ca2c3cbf76713c720d22b57e6995bdd5ad65153/pilot/pkg/config/kube/gateway/conversion.go#L231-L235 HTTPRoute only. |
-| route.hostnames | list | [] | Public hostname(s) for the HTTPRoute and ListenerSet. The first hostname is also used to auto-populate oauth2-proxy redirect_url. |
+| route.hostnames | list | [] | Public hostname(s) for the HTTPRoute and ListenerSet. With oauth2 and exactly one HTTPRoute hostname, it is also used as the oauth2-proxy redirect_url. |
 | route.port | string | null | Backend port for the auto-generated catch-all rule. Defaults to applicationPort.port, or 4180 when oauth2.enabled=true. |
 | route.gateway | object | see values.yaml | Gateway attachment settings. |
 | route.gateway.name | string | ingressgateway | Name of the Gateway to attach to. |
@@ -820,8 +820,9 @@ oauth2:
 
 When both `route.enabled=true` (or `routes`) and `oauth2.enabled=true`, the chart automatically:
 - Routes the HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
-- Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap, where the
-  first hostname comes from `route`, or else from the first `routes` entry by key
+- Injects `redirect_url = https://<hostname>/oauth2/callback` into the oauth2-proxy ConfigMap when there is
+  exactly one HTTPRoute hostname. With several hostnames (across `route` and `routes`) it is left out, so
+  oauth2-proxy builds the callback from the host of the request and login works on every hostname
 - Sets `cookie_domains` and `whitelist_domains` to the hostnames of all HTTPRoutes
 
 Both are shown combined in [`ci/oauth2-minimal-values.yaml`](ci/oauth2-minimal-values.yaml).
