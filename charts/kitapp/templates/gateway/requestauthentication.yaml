@@ -1,19 +1,12 @@
 {{- if (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames }}
-{{- range $authName, $auth := merge (deepCopy (.Values.requestAuthentications | default dict)) (.Values.route.requestAuthentications | default dict) }}
+{{- range $authName, $auth := include "kitapp.gateway.requestAuthentications" . | fromYaml }}
 {{- if $auth }}
 ---
 apiVersion: security.istio.io/v1
 kind: RequestAuthentication
-metadata:
-  name: {{ printf "%s-%s" (include "kitapp.name" $) $authName | quote }}
-  namespace: {{ $.Release.Namespace | quote }}
-  labels:
-    {{- include "kitapp.labels" $ | nindent 4 }}
+{{ include "kitapp.gateway.policyMetadata" (dict "root" $ "name" $authName) }}
 spec:
-  targetRefs:
-    - name: {{ include "kitapp.name" $ | quote }}
-      kind: Service
-      group: ""
+  {{- include "kitapp.gateway.serviceTargetRefs" $ | nindent 2 }}
   jwtRules:
     {{- toYaml $auth.jwtRules | nindent 4 }}
 {{- end }}

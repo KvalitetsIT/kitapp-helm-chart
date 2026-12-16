@@ -1,19 +1,12 @@
 {{- if (include "kitapp.gateway.routes" . | fromYaml).items }}
-{{- range $policyName, $policy := merge (deepCopy (.Values.authorizationPolicies | default dict)) (.Values.route.authorizationPolicies | default dict) }}
+{{- range $policyName, $policy := include "kitapp.gateway.authorizationPolicies" . | fromYaml }}
 {{- if $policy }}
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
-metadata:
-  name: {{ printf "%s-%s" (include "kitapp.name" $) $policyName | quote }}
-  namespace: {{ $.Release.Namespace | quote }}
-  labels:
-    {{- include "kitapp.labels" $ | nindent 4 }}
+{{ include "kitapp.gateway.policyMetadata" (dict "root" $ "name" $policyName) }}
 spec:
-  targetRefs:
-    - name: {{ include "kitapp.name" $ | quote }}
-      kind: Service
-      group: ""
+  {{- include "kitapp.gateway.serviceTargetRefs" $ | nindent 2 }}
   action: {{ $policy.action | default "ALLOW" | quote }}
   rules:
     {{- toYaml $policy.rules | nindent 4 }}

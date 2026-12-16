@@ -1,36 +1,14 @@
 {{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items }}
 {{- if eq $r.type "TLSRoute" }}
+{{- $ctx := dict "root" $ "route" $r }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: TLSRoute
-metadata:
-  name: {{ $r.name }}
-  namespace: {{ $.Release.Namespace }}
-  labels:
-    {{- include "kitapp.labels" $ | nindent 4 }}
+{{ include "kitapp.gateway.metadata" $ctx }}
 spec:
-  parentRefs:
-    {{- if $r.sectionName }}
-    - name: {{ $r.gatewayName | quote }}
-      namespace: {{ $r.gatewayNamespace | quote }}
-      kind: Gateway
-      group: gateway.networking.k8s.io
-      sectionName: {{ $r.sectionName | quote }}
-    {{- else }}
-    - name: {{ $r.name | quote }}
-      kind: ListenerSet
-      group: gateway.networking.k8s.io
-    {{- end }}
-  hostnames:
-    {{- range $r.hostnames }}
-    - {{ . | quote }}
-    {{- end }}
+  {{- include "kitapp.gateway.parentRefs" $ctx | nindent 2 }}
+  {{- include "kitapp.gateway.hostnames" $ctx | nindent 2 }}
   rules:
-    - backendRefs:
-        - group: ""
-          kind: Service
-          name: {{ include "kitapp.name" $ | quote }}
-          port: {{ $r.port }}
-          weight: 1
+    {{- include "kitapp.gateway.serviceRule" $ctx | nindent 4 }}
 {{- end }}
 {{- end }}

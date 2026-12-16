@@ -1,17 +1,13 @@
 {{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items }}
 {{- if not $r.sectionName }}
+{{- $annotations := dict }}
+{{- if and (eq $r.type "HTTPRoute") $r.clusterIssuer }}
+{{- $_ := set $annotations "cert-manager.io/cluster-issuer" $r.clusterIssuer }}
+{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: ListenerSet
-metadata:
-  name: {{ $r.name }}
-  namespace: {{ $.Release.Namespace }}
-  labels:
-    {{- include "kitapp.labels" $ | nindent 4 }}
-  {{- if and (eq $r.type "HTTPRoute") $r.clusterIssuer }}
-  annotations:
-    cert-manager.io/cluster-issuer: {{ $r.clusterIssuer | quote }}
-  {{- end }}
+{{ include "kitapp.gateway.metadata" (dict "root" $ "route" $r "annotations" $annotations) }}
 spec:
   parentRef:
     name: {{ $r.gatewayName | quote }}
@@ -19,35 +15,8 @@ spec:
     kind: Gateway
     group: gateway.networking.k8s.io
   listeners:
-    {{- if eq $r.type "HTTPRoute" }}
     {{- range $i, $hostname := $r.hostnames }}
-    - name: {{ ternary "https" (printf "https-%d" $i) (eq $i 0) | quote }}
-      hostname: {{ $hostname | quote }}
-      protocol: HTTPS
-      port: 443
-      allowedRoutes:
-        namespaces:
-          from: Same
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - group: ""
-            kind: Secret
-            name: {{ $hostname | quote }}
-            namespace: {{ $.Release.Namespace | quote }}
-    {{- end }}
-    {{- else }}
-    {{- range $i, $hostname := $r.hostnames }}
-    - name: {{ ternary "tls" (printf "tls-%d" $i) (eq $i 0) | quote }}
-      hostname: {{ $hostname | quote }}
-      protocol: TLS
-      port: 443
-      allowedRoutes:
-        namespaces:
-          from: Same
-      tls:
-        mode: Passthrough
-    {{- end }}
+    {{- include "kitapp.gateway.listener" (dict "root" $ "route" $r "index" $i "hostname" $hostname) | nindent 4 }}
     {{- end }}
 {{- end }}
 {{- end }}
