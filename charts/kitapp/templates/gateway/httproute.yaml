@@ -8,7 +8,9 @@ metadata:
     {{- include "kitapp.labels" . | nindent 4 }}
 spec:
   parentRefs:
-    {{- if .Values.route.gateway.sectionName }}
+    {{- if .Values.route.parentRefs }}
+    {{- toYaml .Values.route.parentRefs | nindent 4 }}
+    {{- else if .Values.route.gateway.sectionName }}
     - name: {{ .Values.route.gateway.name | quote }}
       namespace: {{ .Values.route.gateway.namespace | quote }}
       kind: Gateway

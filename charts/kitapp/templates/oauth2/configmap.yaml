@@ -52,7 +52,11 @@ data:
     {{- end }}
 
     {{- if and .Values.route.enabled (not (empty .Values.route.hostnames)) }}
+    {{- /* A fixed redirect_url sends every login back to one host, so the cookie is never set on the others.
+         With several hostnames oauth2-proxy derives the callback from the request host instead (reverse_proxy = true). */}}
+    {{- if eq (len .Values.route.hostnames) 1 }}
     redirect_url = "https://{{ first .Values.route.hostnames }}/oauth2/callback"
+    {{- end }}
     cookie_domains = {{ .Values.route.hostnames | toJson }}
     whitelist_domains = {{ .Values.route.hostnames | toJson }}
     {{- end }}

@@ -85,7 +85,17 @@
     {{- if empty .Values.route.hostnames -}}
       {{- fail "values.route.hostnames is required when route.enabled=true" -}}
     {{- end -}}
-    {{- if not .Values.route.gateway.name -}}
+    {{- if .Values.route.parentRefs -}}
+      {{- if .Values.route.gateway.sectionName -}}
+        {{- fail "values.route.parentRefs and values.route.gateway.sectionName cannot both be set - put the sectionName on the parentRefs entry" -}}
+      {{- end -}}
+      {{- range .Values.route.parentRefs -}}
+        {{- /* A Gateway parentRef without sectionName or port also binds to plain-HTTP listeners, where an exact hostname wins over an HTTPS redirect catch-all and serves the app over HTTP. */ -}}
+        {{- if and (eq (.kind | default "Gateway") "Gateway") (not .sectionName) (not .port) -}}
+          {{- fail (printf "values.route.parentRefs entry for Gateway '%s' must set sectionName or port, otherwise the route also attaches to the Gateway's HTTP listener" (.name | default "")) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else if not .Values.route.gateway.name -}}
       {{- fail "values.route.gateway.name is required when route.enabled=true" -}}
     {{- end -}}
   {{- end -}}

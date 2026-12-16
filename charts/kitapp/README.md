@@ -118,12 +118,13 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 | route.enabled | bool | false | Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies). |
 | route.type | string | HTTPRoute | Route type. Supports HTTPRoute or TLSRoute. |
 | route.exposeMetrics | bool | false | Expose the metrics path (metrics.path) via the HTTPRoute. Set to false to block external access to metrics. When false, a PathPrefix rule for metrics.path with no backends is prepended before the catch-all. Istio returns 404 for empty backendRefs: https://github.com/istio/istio/blob/2ca2c3cbf76713c720d22b57e6995bdd5ad65153/pilot/pkg/config/kube/gateway/conversion.go#L231-L235 HTTPRoute only. |
-| route.hostnames | list | [] | Public hostname(s) for the HTTPRoute and ListenerSet. The first hostname is also used to auto-populate oauth2-proxy redirect_url. |
+| route.hostnames | list | [] | Public hostname(s) for the HTTPRoute and ListenerSet. With oauth2 and exactly one hostname, it is also used as the oauth2-proxy redirect_url. |
 | route.port | string | null | Backend port for the auto-generated catch-all rule. Defaults to applicationPort.port, or 4180 when oauth2.enabled=true. |
 | route.gateway | object | see values.yaml | Gateway attachment settings. |
 | route.gateway.name | string | ingressgateway | Name of the Gateway to attach to. |
 | route.gateway.namespace | string | istio-ingress | Namespace of the Gateway. |
-| route.gateway.sectionName | string | "" | If set, skip ListenerSet creation and attach the route directly to this Gateway listener section. |
+| route.gateway.sectionName | string | "" | Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future major version. If set, skip ListenerSet creation and attach the route directly to this Gateway listener section. |
+| route.parentRefs | list | [] | Gateway API parentRefs, rendered as is into the route. When set, no ListenerSet is created and `gateway` is not used. Lets one route attach to several listeners; each hostname is served by its most specific listener. Entries for a Gateway must set `sectionName` or `port`. |
 | route.clusterIssuer | string | letsencrypt-prod-istio | Cert-manager ClusterIssuer for auto-TLS on the ListenerSet. HTTPRoute only. |
 | route.rules | list | [] | Explicit HTTPRoute rules prepended before the catch-all. HTTPRoute only. |
 | route.authorizationPolicies | object | {} | Istio AuthorizationPolicy resources keyed by name. Supports IP-based (remoteIpBlocks), path-based, and source-identity (principals) rules. |
@@ -194,7 +195,8 @@ This chart deploys a generic Kubernetes `Deployment` with a `Service` and option
 - `image.repository` and one of `image.tag` or `image.digest` must be set
 - `applicationPort.port` must be set (defaults to `8080`)
 - when `oauth2.enabled=true`: `oauth2.realm`, `oauth2.issuerUrl`, and `oauth2.existingSecret` are required
-- when `route.enabled=true`: `route.hostnames` and `route.gateway.name` must be set
+- when `route.enabled=true`: `route.hostnames` must be set, and `route.gateway.name` unless `route.parentRefs` is set
+- each `route.parentRefs` entry for a Gateway must set `sectionName` or `port`
 
 ### Image digests (recommended)
 
@@ -464,12 +466,66 @@ route:
     - app.local
 ```
 
-To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
+To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.parentRefs`.
+It is rendered as is into the route, so no ListenerSet is created and `route.gateway` is not used:
 
 ```yaml
 route:
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      sectionName: https
+```
+
+### Several Gateway listeners
+
+When the hostnames belong to different listeners, for example an internal and a public domain with their own
+wildcard certificates, one route can attach to all of them. A parentRef with `port: 443` attaches to every
+listener on that port, and each hostname is served by its most specific listener:
+
+```yaml
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - my-app.internal.example.com
+    - my-app.example.com
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      port: 443
+```
+
+To attach to specific listeners instead, add one entry per listener with its `sectionName`. On the shared gateway,
+`https` is the default 443 listener and other 443 listeners are named after their domain, e.g. `https-example-com`.
+
+Each entry for a Gateway must set `sectionName` or `port`, otherwise the route also attaches to the Gateway's
+HTTP listener. `route.parentRefs` cannot be combined with `route.gateway.sectionName`.
+
+### Deprecated: route.gateway.sectionName
+
+`route.gateway.sectionName` is deprecated and will be removed in a future major version. Use `route.parentRefs`
+instead. `helm install` and `helm upgrade` print a notice with the replacement when it is set.
+
+```yaml
+# Before
+route:
   gateway:
-    sectionName: https-my-app
+    sectionName: https
+
+# After
+route:
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      sectionName: https
 ```
 
 ### TLSRoute
@@ -780,7 +836,10 @@ oauth2:
 
 When both `route.enabled=true` and `oauth2.enabled=true`, the chart automatically:
 - Routes the HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
-- Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap
+- Injects `redirect_url = https://<hostname>/oauth2/callback` into the oauth2-proxy ConfigMap when `route.hostnames`
+  has exactly one entry. With several hostnames it is left out, so oauth2-proxy builds the callback from the host of
+  the request and login works on every hostname
+- Sets `cookie_domains` and `whitelist_domains` to all `route.hostnames`
 
 Both are shown combined in [`ci/oauth2-minimal-values.yaml`](ci/oauth2-minimal-values.yaml).
 

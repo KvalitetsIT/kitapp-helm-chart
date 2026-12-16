@@ -1,0 +1,17 @@
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - my-app.internal.example.com
+    - my-app.example.com
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      port: 443

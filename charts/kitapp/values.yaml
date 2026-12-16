@@ -390,7 +390,7 @@ route:
   exposeMetrics: false
 
   # -- Public hostname(s) for the HTTPRoute and ListenerSet.
-  # The first hostname is also used to auto-populate oauth2-proxy redirect_url.
+  # With oauth2 and exactly one hostname, it is also used as the oauth2-proxy redirect_url.
   # @default -- []
   # @section -- Route
   hostnames: []
@@ -413,10 +413,18 @@ route:
     # @default -- istio-ingress
     # @section -- Route
     namespace: istio-ingress
-    # -- If set, skip ListenerSet creation and attach the route directly to this Gateway listener section.
+    # -- Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future major version.
+    # If set, skip ListenerSet creation and attach the route directly to this Gateway listener section.
     # @default -- ""
     # @section -- Route
     sectionName: ""
+
+  # -- Gateway API parentRefs, rendered as is into the route. When set, no ListenerSet is created and `gateway` is not used.
+  # Lets one route attach to several listeners; each hostname is served by its most specific listener.
+  # Entries for a Gateway must set `sectionName` or `port`.
+  # @default -- []
+  # @section -- Route
+  parentRefs: []
 
   # -- Cert-manager ClusterIssuer for auto-TLS on the ListenerSet. HTTPRoute only.
   # @default -- letsencrypt-prod-istio
