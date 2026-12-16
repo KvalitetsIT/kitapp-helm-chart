@@ -34,7 +34,7 @@ oauth2:
     configMap: oidc-provider-ca
     key: ca.crt
 
-route:
-  enabled: true
-  hostnames:
-    - my-app.example.com
+routes:
+  public:
+    hostnames:
+      - my-app.example.com

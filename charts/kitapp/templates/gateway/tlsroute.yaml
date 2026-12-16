@@ -1,33 +1,36 @@
-{{- if and .Values.route.enabled (eq .Values.route.type "TLSRoute") }}
+{{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items }}
+{{- if eq $r.type "TLSRoute" }}
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: TLSRoute
 metadata:
-  name: {{ include "kitapp.name" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ $r.name }}
+  namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "kitapp.labels" . | nindent 4 }}
+    {{- include "kitapp.labels" $ | nindent 4 }}
 spec:
   parentRefs:
-    {{- if .Values.route.gateway.sectionName }}
-    - name: {{ .Values.route.gateway.name | quote }}
-      namespace: {{ .Values.route.gateway.namespace | quote }}
+    {{- if $r.sectionName }}
+    - name: {{ $r.gatewayName | quote }}
+      namespace: {{ $r.gatewayNamespace | quote }}
       kind: Gateway
       group: gateway.networking.k8s.io
-      sectionName: {{ .Values.route.gateway.sectionName | quote }}
+      sectionName: {{ $r.sectionName | quote }}
     {{- else }}
-    - name: {{ include "kitapp.name" . | quote }}
+    - name: {{ $r.name | quote }}
       kind: ListenerSet
       group: gateway.networking.k8s.io
     {{- end }}
   hostnames:
-    {{- range .Values.route.hostnames }}
+    {{- range $r.hostnames }}
     - {{ . | quote }}
     {{- end }}
   rules:
     - backendRefs:
         - group: ""
           kind: Service
-          name: {{ include "kitapp.name" . | quote }}
-          port: {{ include "kitapp.gateway.resolvedPort" . }}
+          name: {{ include "kitapp.name" $ | quote }}
+          port: {{ $r.port }}
           weight: 1
+{{- end }}
 {{- end }}

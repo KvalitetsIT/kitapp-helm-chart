@@ -22,7 +22,7 @@ This chart deploys a generic Kubernetes `Deployment` with a `Service` and option
 - `image.repository` and one of `image.tag` or `image.digest` must be set
 - `applicationPort.port` must be set (defaults to `8080`)
 - when `oauth2.enabled=true`: `oauth2.realm`, `oauth2.issuerUrl`, and `oauth2.existingSecret` are required
-- when `route.enabled=true`: `route.hostnames` and `route.gateway.name` must be set
+- each `routes` entry must set `hostnames`; a hostname may only be used by one route
 
 ### Image digests (recommended)
 
@@ -103,24 +103,65 @@ volumes:
 
 ### Expose via Gateway API
 
-Enable `route` to create an HTTPRoute and ListenerSet (with auto-TLS via cert-manager).
-The backend is automatically wired to the chart's own Service.
+Add an entry under `routes` to create an HTTPRoute and ListenerSet (with auto-TLS via cert-manager).
+The backend is automatically wired to the chart's own Service. Resources are named `<release>-<key>`.
 
 ```yaml
 {{ .Files.Get "ci/gateway-values.yaml" | trim }}
 ```
 
-To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
+To skip ListenerSet creation and attach directly to an existing Gateway listener, set `gateway.sectionName`:
 
 ```yaml
-route:
-  gateway:
-    sectionName: https-my-app
+routes:
+  public:
+    hostnames:
+      - my-app.example.com
+    gateway:
+      sectionName: https-my-app
 ```
+
+### Multiple routes
+
+Use one `routes` entry per Gateway listener when the app must answer on hostnames that belong to different
+listeners, for example an internal and a public domain with their own wildcard certificates. Each entry renders
+its own route with its own `gateway`, `port`, `rules` and `exposeMetrics` settings.
+
+```yaml
+{{ .Files.Get "ci/routes-values.yaml" | trim }}
+```
+
+A hostname may only be used by one route; the chart fails to render when the same hostname appears in two
+entries, or in both `route` and `routes`. Set `enabled: false` on an entry to skip it.
+
+### Migrating from route
+
+`route` is deprecated and will be removed in a future major release. It still works, and can be combined with
+`routes` while migrating. To migrate, move the settings into a `routes` entry and drop `enabled`:
+
+```yaml
+# Before
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
+  authorizationPolicies: {}
+
+# After
+routes:
+  public:
+    hostnames:
+      - my-app.example.com
+authorizationPolicies: {}
+```
+
+The route and ListenerSet are renamed from `<release>` to `<release>-<key>`, so they are recreated on the next sync.
+`route.authorizationPolicies` and `route.requestAuthentications` move to the top-level `authorizationPolicies`
+and `requestAuthentications`.
 
 ### TLSRoute
 
-For passthrough TLS (e.g. gRPC-TLS or raw TCP), use `route.type: TLSRoute`.
+For passthrough TLS (e.g. gRPC-TLS or raw TCP), set `type: TLSRoute` on a `routes` entry.
 No ListenerSet or cert-manager is involved.
 
 ```yaml
@@ -129,9 +170,9 @@ No ListenerSet or cert-manager is involved.
 
 ### Authorization policies and JWT validation
 
-Use `route.authorizationPolicies` to create Istio `AuthorizationPolicy` resources targeting the app Service.
-Use `route.requestAuthentications` to create Istio `RequestAuthentication` resources that validate JWTs
-from an OIDC provider such as Keycloak.
+Use `authorizationPolicies` to create Istio `AuthorizationPolicy` resources targeting the app Service.
+Use `requestAuthentications` to create Istio `RequestAuthentication` resources that validate JWTs
+from an OIDC provider such as Keycloak. Both are rendered only when at least one route is rendered.
 
 ```yaml
 {{ .Files.Get "ci/authpolicy-values.yaml" | trim }}
@@ -235,9 +276,11 @@ in the [KvalitetsIT templates chart](https://github.com/KvalitetsIT/helm-templat
 
 #### Route + OAuth2
 
-When both `route.enabled=true` and `oauth2.enabled=true`, the chart automatically:
-- Routes the HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
-- Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap
+When `routes` (or the deprecated `route`) and `oauth2.enabled=true` are both set, the chart automatically:
+- Routes each HTTPRoute catch-all rule to the oauth2-proxy sidecar port `4180`
+- Injects `redirect_url = https://<first-hostname>/oauth2/callback` into the oauth2-proxy ConfigMap, where the
+  first hostname is taken from the first HTTPRoute (`route`, then `routes` entries sorted by key)
+- Sets `cookie_domains` and `whitelist_domains` to the hostnames of all HTTPRoutes
 
 Both are shown combined in [`ci/oauth2-minimal-values.yaml`](ci/oauth2-minimal-values.yaml).
 

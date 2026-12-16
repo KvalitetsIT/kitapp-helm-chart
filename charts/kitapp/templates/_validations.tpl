@@ -75,18 +75,42 @@
 {{- end -}}
 
 {{- define "kitapp.validate.gateway" -}}
-  {{- if .Values.route.enabled -}}
-    {{- if not (has .Values.route.type (list "HTTPRoute" "TLSRoute")) -}}
-      {{- fail "values.route.type must be HTTPRoute or TLSRoute" -}}
+  {{- range $name, $_ := .Values.route.authorizationPolicies -}}
+    {{- if hasKey ($.Values.authorizationPolicies | default dict) $name -}}
+      {{- fail (printf "authorization policy '%s' is set in both values.authorizationPolicies and values.route.authorizationPolicies (deprecated) - keep it in authorizationPolicies only" $name) -}}
     {{- end -}}
-    {{- if and (eq .Values.route.type "TLSRoute") .Values.oauth2.enabled -}}
-      {{- fail "oauth2 cannot be used with route.type=TLSRoute (TLS passthrough - gateway cannot inspect HTTP)" -}}
+  {{- end -}}
+  {{- range $name, $_ := .Values.route.requestAuthentications -}}
+    {{- if hasKey ($.Values.requestAuthentications | default dict) $name -}}
+      {{- fail (printf "request authentication '%s' is set in both values.requestAuthentications and values.route.requestAuthentications (deprecated) - keep it in requestAuthentications only" $name) -}}
     {{- end -}}
-    {{- if empty .Values.route.hostnames -}}
-      {{- fail "values.route.hostnames is required when route.enabled=true" -}}
+  {{- end -}}
+  {{- range $key, $_ := .Values.routes -}}
+    {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $key) -}}
+      {{- fail (printf "values.routes key '%s' must be lowercase letters, digits and '-' (it is used in resource names)" $key) -}}
     {{- end -}}
-    {{- if not .Values.route.gateway.name -}}
-      {{- fail "values.route.gateway.name is required when route.enabled=true" -}}
+  {{- end -}}
+  {{- $seen := dict -}}
+  {{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items -}}
+    {{- $when := ternary "route.enabled=true" (printf "%s is set" $r.source) (eq $r.source "route") -}}
+    {{- if not (has $r.type (list "HTTPRoute" "TLSRoute")) -}}
+      {{- fail (printf "values.%s.type must be HTTPRoute or TLSRoute" $r.source) -}}
+    {{- end -}}
+    {{- if and (eq $r.type "TLSRoute") $.Values.oauth2.enabled -}}
+      {{- fail (printf "oauth2 cannot be used with %s.type=TLSRoute (TLS passthrough - gateway cannot inspect HTTP)" $r.source) -}}
+    {{- end -}}
+    {{- if empty $r.hostnames -}}
+      {{- fail (printf "values.%s.hostnames is required when %s" $r.source $when) -}}
+    {{- end -}}
+    {{- if not $r.gatewayName -}}
+      {{- fail (printf "values.%s.gateway.name is required when %s" $r.source $when) -}}
+    {{- end -}}
+    {{- /* One hostname, one route: the same hostname in two routes conflicts on the Gateway, and in ListenerSet mode both would claim the same certificate Secret. */ -}}
+    {{- range $r.hostnames -}}
+      {{- if hasKey $seen . -}}
+        {{- fail (printf "hostname '%s' is set in both values.%s and values.%s - each hostname may only be used by one route" . (get $seen .) $r.source) -}}
+      {{- end -}}
+      {{- $_ := set $seen . $r.source -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

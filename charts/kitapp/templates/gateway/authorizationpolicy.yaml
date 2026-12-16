@@ -1,5 +1,5 @@
-{{- if .Values.route.enabled }}
-{{- range $policyName, $policy := .Values.route.authorizationPolicies }}
+{{- if (include "kitapp.gateway.routes" . | fromYaml).items }}
+{{- range $policyName, $policy := merge (deepCopy (.Values.authorizationPolicies | default dict)) (.Values.route.authorizationPolicies | default dict) }}
 {{- if $policy }}
 ---
 apiVersion: security.istio.io/v1

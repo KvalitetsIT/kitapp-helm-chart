@@ -368,11 +368,14 @@ metrics:
   # @section -- Metrics
   annotations: {}
 
-# -- Gateway API route settings.
+# -- Deprecated: use `routes` instead. A single Gateway API route, still supported for existing releases.
+# It renders the same resources as a `routes` entry, named after the release without a suffix.
+# `route.authorizationPolicies` and `route.requestAuthentications` are deprecated in favour of the top-level
+# `authorizationPolicies` and `requestAuthentications`.
 # @default -- see values.yaml
 # @section -- Route
 route:
-  # -- Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies).
+  # -- Deprecated: use `routes` instead. Enable Gateway API resources (HTTPRoute or TLSRoute, ListenerSet, and optional policies).
   # @default -- false
   # @section -- Route
   enabled: false
@@ -439,6 +442,38 @@ route:
   # @default -- {}
   # @section -- Route
   requestAuthentications: {}
+
+# -- Gateway API routes keyed by name. Each entry renders an HTTPRoute or TLSRoute, plus a ListenerSet unless
+# `gateway.sectionName` is set. Use several entries to expose the app on more hostnames or Gateway listeners,
+# e.g. one entry per listener. Resources are named `<release>-<key>`.
+# Each entry takes:
+# `hostnames` (required),
+# `type` (HTTPRoute or TLSRoute, default HTTPRoute),
+# `port` (default applicationPort.port, or oauth2.proxyPort when oauth2.enabled=true),
+# `gateway.name` (default ingressgateway), `gateway.namespace` (default istio-ingress),
+# `gateway.sectionName` (attach to this Gateway listener instead of creating a ListenerSet),
+# `clusterIssuer` (cert-manager ClusterIssuer for the ListenerSet, default letsencrypt-prod-istio, HTTPRoute only),
+# `exposeMetrics` (default false, HTTPRoute only),
+# `rules` (HTTPRoute rules prepended before the catch-all, HTTPRoute only) and
+# `enabled` (default true).
+# A hostname may only be used by one route across `route` and `routes`.
+# @default -- {}
+# @section -- Route
+routes: {}
+
+# -- Istio AuthorizationPolicy resources keyed by name, targeting the app Service.
+# Supports IP-based (remoteIpBlocks), path-based, and source-identity (principals) rules.
+# Rendered when at least one route is rendered.
+# @default -- {}
+# @section -- Route
+authorizationPolicies: {}
+
+# -- Istio RequestAuthentication resources keyed by name, targeting the app Service. Requires decrypted traffic.
+# Use to require and validate JWTs from an OIDC provider (e.g. Keycloak).
+# Rendered when at least one HTTPRoute is rendered.
+# @default -- {}
+# @section -- Route
+requestAuthentications: {}
 
 # -- OAuth2 proxy injector integration.
 # Adds required pod label and annotations for the KvalitetsIT oauth2-proxy-injector webhook.

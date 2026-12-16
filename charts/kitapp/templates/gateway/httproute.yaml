@@ -1,49 +1,52 @@
-{{- if and .Values.route.enabled (eq .Values.route.type "HTTPRoute") }}
+{{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items }}
+{{- if eq $r.type "HTTPRoute" }}
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: {{ include "kitapp.name" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ $r.name }}
+  namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "kitapp.labels" . | nindent 4 }}
+    {{- include "kitapp.labels" $ | nindent 4 }}
 spec:
   parentRefs:
-    {{- if .Values.route.gateway.sectionName }}
-    - name: {{ .Values.route.gateway.name | quote }}
-      namespace: {{ .Values.route.gateway.namespace | quote }}
+    {{- if $r.sectionName }}
+    - name: {{ $r.gatewayName | quote }}
+      namespace: {{ $r.gatewayNamespace | quote }}
       kind: Gateway
       group: gateway.networking.k8s.io
-      sectionName: {{ .Values.route.gateway.sectionName | quote }}
+      sectionName: {{ $r.sectionName | quote }}
     {{- else }}
-    - name: {{ include "kitapp.name" . | quote }}
+    - name: {{ $r.name | quote }}
       kind: ListenerSet
       group: gateway.networking.k8s.io
     {{- end }}
   hostnames:
-    {{- range .Values.route.hostnames }}
+    {{- range $r.hostnames }}
     - {{ . | quote }}
     {{- end }}
   rules:
-    {{- if not .Values.route.exposeMetrics }}
+    {{- if not $r.exposeMetrics }}
     {{- /* Empty backendRefs returns 404 in Istio's Gateway API implementation:
          https://github.com/istio/istio/blob/2ca2c3cbf76713c720d22b57e6995bdd5ad65153/pilot/pkg/config/kube/gateway/conversion.go#L231-L235 */}}
     - matches:
         - path:
             type: PathPrefix
-            value: {{ .Values.metrics.path | quote }}
+            value: {{ $.Values.metrics.path | quote }}
       backendRefs: []
     {{- end }}
-    {{- with .Values.route.rules }}
+    {{- with $r.rules }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
     - backendRefs:
         - group: ""
           kind: Service
-          name: {{ include "kitapp.name" . | quote }}
-          port: {{ include "kitapp.gateway.resolvedPort" . }}
+          name: {{ include "kitapp.name" $ | quote }}
+          port: {{ $r.port }}
           weight: 1
       matches:
         - path:
             type: PathPrefix
             value: /
+{{- end }}
 {{- end }}

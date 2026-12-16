@@ -1,0 +1,39 @@
+# Covers the deprecated route key together with routes. Not used in the README.
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - my-app.internal.example.com
+  gateway:
+    sectionName: https-internal
+  authorizationPolicies:
+    ip-allowlist:
+      action: ALLOW
+      rules:
+        - from:
+            - source:
+                remoteIpBlocks:
+                  - "10.0.0.0/8"
+
+routes:
+  public:
+    hostnames:
+      - my-app.example.com
+    gateway:
+      sectionName: https-public
+
+authorizationPolicies:
+  block-metrics:
+    action: DENY
+    rules:
+      - to:
+          - operation:
+              paths:
+                - /metrics

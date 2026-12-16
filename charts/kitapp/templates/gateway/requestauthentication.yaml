@@ -1,5 +1,5 @@
-{{- if and .Values.route.enabled (eq .Values.route.type "HTTPRoute") }}
-{{- range $authName, $auth := .Values.route.requestAuthentications }}
+{{- if (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames }}
+{{- range $authName, $auth := merge (deepCopy (.Values.requestAuthentications | default dict)) (.Values.route.requestAuthentications | default dict) }}
 {{- if $auth }}
 ---
 apiVersion: security.istio.io/v1

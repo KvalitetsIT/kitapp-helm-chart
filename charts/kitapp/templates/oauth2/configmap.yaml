@@ -51,10 +51,10 @@ data:
     set_xauthrequest = {{ .Values.oauth2.config.setXauthrequest }}
     {{- end }}
 
-    {{- if and .Values.route.enabled (not (empty .Values.route.hostnames)) }}
-    redirect_url = "https://{{ first .Values.route.hostnames }}/oauth2/callback"
-    cookie_domains = {{ .Values.route.hostnames | toJson }}
-    whitelist_domains = {{ .Values.route.hostnames | toJson }}
+    {{- with (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames }}
+    redirect_url = "https://{{ first . }}/oauth2/callback"
+    cookie_domains = {{ . | toJson }}
+    whitelist_domains = {{ . | toJson }}
     {{- end }}
 
     cookie_name = "{{ .Values.oauth2.cookieName | default (include "kitapp.oauth2.clientId" .) }}"

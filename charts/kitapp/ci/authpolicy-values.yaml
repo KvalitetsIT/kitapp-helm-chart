@@ -6,37 +6,39 @@ applicationPort:
   name: http
   port: 8080
 
-route:
-  enabled: true
-  hostnames:
-    - my-app.example.com
-  authorizationPolicies:
-    block-metrics:
-      action: DENY
-      rules:
-        - to:
-            - operation:
-                paths:
-                  - /metrics
-    ip-allowlist:
-      action: ALLOW
-      rules:
-        - from:
-            - source:
-                remoteIpBlocks:
-                  - "10.0.0.0/8"
-    mesh-only:
-      action: ALLOW
-      rules:
-        - from:
-            - source:
-                principals:
-                  - "cluster.local/ns/frontend/sa/frontend"
-  requestAuthentications:
-    keycloak:
-      jwtRules:
-        - issuer: https://keycloak.example.com/realms/myrealm
-          jwksUri: https://keycloak.example.com/realms/myrealm/protocol/openid-connect/certs
-          audiences:
-            - my-app
-          forwardOriginalToken: false
+routes:
+  public:
+    hostnames:
+      - my-app.example.com
+
+authorizationPolicies:
+  block-metrics:
+    action: DENY
+    rules:
+      - to:
+          - operation:
+              paths:
+                - /metrics
+  ip-allowlist:
+    action: ALLOW
+    rules:
+      - from:
+          - source:
+              remoteIpBlocks:
+                - "10.0.0.0/8"
+  mesh-only:
+    action: ALLOW
+    rules:
+      - from:
+          - source:
+              principals:
+                - "cluster.local/ns/frontend/sa/frontend"
+
+requestAuthentications:
+  keycloak:
+    jwtRules:
+      - issuer: https://keycloak.example.com/realms/myrealm
+        jwksUri: https://keycloak.example.com/realms/myrealm/protocol/openid-connect/certs
+        audiences:
+          - my-app
+        forwardOriginalToken: false
