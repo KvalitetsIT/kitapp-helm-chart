@@ -75,47 +75,28 @@
 {{- end -}}
 
 {{- define "kitapp.validate.gateway" -}}
-  {{- range $key, $_ := .Values.routes -}}
-    {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $key) -}}
-      {{- fail (printf "values.routes key '%s' must be lowercase letters, digits and '-' (it is used in resource names)" $key) -}}
+  {{- if .Values.route.enabled -}}
+    {{- if not (has .Values.route.type (list "HTTPRoute" "TLSRoute")) -}}
+      {{- fail "values.route.type must be HTTPRoute or TLSRoute" -}}
     {{- end -}}
-  {{- end -}}
-  {{- $seen := dict -}}
-  {{- $policies := dict -}}
-  {{- $auths := dict -}}
-  {{- range $r := (include "kitapp.gateway.routes" . | fromYaml).items -}}
-    {{- /* Policies target the app Service and are named <release>-<name>, so names must be unique across routes. */ -}}
-    {{- range $name, $_ := $r.authorizationPolicies -}}
-      {{- if hasKey $policies $name -}}
-        {{- fail (printf "authorization policy '%s' is set in both values.%s and values.%s - policy names must be unique across route and routes" $name (get $policies $name) $r.source) -}}
+    {{- if and (eq .Values.route.type "TLSRoute") .Values.oauth2.enabled -}}
+      {{- fail "oauth2 cannot be used with route.type=TLSRoute (TLS passthrough - gateway cannot inspect HTTP)" -}}
+    {{- end -}}
+    {{- if empty .Values.route.hostnames -}}
+      {{- fail "values.route.hostnames is required when route.enabled=true" -}}
+    {{- end -}}
+    {{- if .Values.route.parentRefs -}}
+      {{- if .Values.route.gateway.sectionName -}}
+        {{- fail "values.route.parentRefs and values.route.gateway.sectionName cannot both be set - put the sectionName on the parentRefs entry" -}}
       {{- end -}}
-      {{- $_ := set $policies $name $r.source -}}
-    {{- end -}}
-    {{- range $name, $_ := $r.requestAuthentications -}}
-      {{- if hasKey $auths $name -}}
-        {{- fail (printf "request authentication '%s' is set in both values.%s and values.%s - names must be unique across route and routes" $name (get $auths $name) $r.source) -}}
+      {{- range .Values.route.parentRefs -}}
+        {{- /* A Gateway parentRef without sectionName or port also binds to plain-HTTP listeners, where an exact hostname wins over an HTTPS redirect catch-all and serves the app over HTTP. */ -}}
+        {{- if and (eq (.kind | default "Gateway") "Gateway") (not .sectionName) (not .port) -}}
+          {{- fail (printf "values.route.parentRefs entry for Gateway '%s' must set sectionName or port" (.name | default "")) -}}
+        {{- end -}}
       {{- end -}}
-      {{- $_ := set $auths $name $r.source -}}
-    {{- end -}}
-    {{- $when := ternary "route.enabled=true" (printf "%s is set" $r.source) (eq $r.source "route") -}}
-    {{- if not (has $r.type (list "HTTPRoute" "TLSRoute")) -}}
-      {{- fail (printf "values.%s.type must be HTTPRoute or TLSRoute" $r.source) -}}
-    {{- end -}}
-    {{- if and (eq $r.type "TLSRoute") $.Values.oauth2.enabled -}}
-      {{- fail (printf "oauth2 cannot be used with %s.type=TLSRoute (TLS passthrough - gateway cannot inspect HTTP)" $r.source) -}}
-    {{- end -}}
-    {{- if empty $r.hostnames -}}
-      {{- fail (printf "values.%s.hostnames is required when %s" $r.source $when) -}}
-    {{- end -}}
-    {{- if not $r.gatewayName -}}
-      {{- fail (printf "values.%s.gateway.name is required when %s" $r.source $when) -}}
-    {{- end -}}
-    {{- /* One hostname, one route: the same hostname in two routes conflicts on the Gateway, and in ListenerSet mode both would claim the same certificate Secret. */ -}}
-    {{- range $r.hostnames -}}
-      {{- if hasKey $seen . -}}
-        {{- fail (printf "hostname '%s' is set in both values.%s and values.%s - each hostname may only be used by one route" . (get $seen .) $r.source) -}}
-      {{- end -}}
-      {{- $_ := set $seen . $r.source -}}
+    {{- else if not .Values.route.gateway.name -}}
+      {{- fail "values.route.gateway.name is required when route.enabled=true" -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

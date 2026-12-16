@@ -1,4 +1,5 @@
-{{- range $policyName, $policy := include "kitapp.gateway.authorizationPolicies" . | fromYaml }}
+{{- if .Values.route.enabled }}
+{{- range $policyName, $policy := .Values.route.authorizationPolicies }}
 {{- if $policy }}
 ---
 apiVersion: security.istio.io/v1
@@ -16,5 +17,6 @@ spec:
   action: {{ $policy.action | default "ALLOW" | quote }}
   rules:
     {{- toYaml $policy.rules | nindent 4 }}
+{{- end }}
 {{- end }}
 {{- end }}

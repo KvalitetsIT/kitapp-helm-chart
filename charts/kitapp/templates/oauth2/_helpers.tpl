@@ -17,10 +17,9 @@
 {{- define "kitapp.oauth2.clientDefinition" -}}
 {{- /* clientId lives on spec.clientId (operator >= v0.10). The operator only tolerates it in definition when it matches. */ -}}
 {{- $def := omit .Values.oauth2.clientDefinition "clientId" -}}
-{{- $hostnames := (include "kitapp.gateway.httpHostnames" . | fromYaml).hostnames -}}
-{{- if and (not $def.redirectUris) $hostnames -}}
+{{- if and (not $def.redirectUris) .Values.route.hostnames -}}
   {{- $uris := list -}}
-  {{- range $hostnames -}}{{- $uris = append $uris (printf "https://%s/*" .) -}}{{- end -}}
+  {{- range .Values.route.hostnames -}}{{- $uris = append $uris (printf "https://%s/*" .) -}}{{- end -}}
   {{- $_ := set $def "redirectUris" $uris -}}
 {{- end -}}
 {{- if $def.defaultClientScopes }}

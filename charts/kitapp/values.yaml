@@ -390,7 +390,7 @@ route:
   exposeMetrics: false
 
   # -- Public hostname(s) for the HTTPRoute and ListenerSet.
-  # With oauth2 and exactly one HTTPRoute hostname, it is also used as the oauth2-proxy redirect_url.
+  # With oauth2 and exactly one hostname, it is also used as the oauth2-proxy redirect_url.
   # @default -- []
   # @section -- Route
   hostnames: []
@@ -418,6 +418,13 @@ route:
     # @section -- Route
     sectionName: ""
 
+  # -- Gateway API parentRefs, rendered as is into the route. When set, no ListenerSet is created and `gateway` is not used.
+  # Lets one route attach to several listeners; each hostname is served by its most specific listener.
+  # Entries for a Gateway must set `sectionName` or `port`.
+  # @default -- []
+  # @section -- Route
+  parentRefs: []
+
   # -- Cert-manager ClusterIssuer for auto-TLS on the ListenerSet. HTTPRoute only.
   # @default -- letsencrypt-prod-istio
   # @section -- Route
@@ -439,16 +446,6 @@ route:
   # @default -- {}
   # @section -- Route
   requestAuthentications: {}
-
-# -- Additional Gateway API routes keyed by name, with the same schema as `route`.
-# Use them when the app must answer on hostnames from more than one Gateway listener, e.g. one entry per listener.
-# Each entry renders its own HTTPRoute or TLSRoute (plus a ListenerSet unless `gateway.sectionName` is set),
-# named `<release>-<key>`. Fields an entry leaves out use the defaults shown under `route`, not the values set
-# there; `hostnames` is required and `enabled` defaults to true. Can be used with or without `route`.
-# A hostname, and a policy name, may only be used once across `route` and `routes`.
-# @default -- {}
-# @section -- Route
-routes: {}
 
 # -- OAuth2 proxy injector integration.
 # Adds required pod label and annotations for the KvalitetsIT oauth2-proxy-injector webhook.

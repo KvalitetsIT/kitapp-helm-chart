@@ -1,4 +1,5 @@
-{{- range $authName, $auth := include "kitapp.gateway.requestAuthentications" . | fromYaml }}
+{{- if and .Values.route.enabled (eq .Values.route.type "HTTPRoute") }}
+{{- range $authName, $auth := .Values.route.requestAuthentications }}
 {{- if $auth }}
 ---
 apiVersion: security.istio.io/v1
@@ -15,5 +16,6 @@ spec:
       group: ""
   jwtRules:
     {{- toYaml $auth.jwtRules | nindent 4 }}
+{{- end }}
 {{- end }}
 {{- end }}
