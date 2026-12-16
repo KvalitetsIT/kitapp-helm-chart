@@ -3,9 +3,16 @@
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
-{{ include "kitapp.gateway.policyMetadata" (dict "root" $ "name" $policyName) }}
+metadata:
+  name: {{ printf "%s-%s" (include "kitapp.name" $) $policyName | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    {{- include "kitapp.labels" $ | nindent 4 }}
 spec:
-  {{- include "kitapp.gateway.serviceTargetRefs" $ | nindent 2 }}
+  targetRefs:
+    - name: {{ include "kitapp.name" $ | quote }}
+      kind: Service
+      group: ""
   action: {{ $policy.action | default "ALLOW" | quote }}
   rules:
     {{- toYaml $policy.rules | nindent 4 }}

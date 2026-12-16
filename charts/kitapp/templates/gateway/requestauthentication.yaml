@@ -3,9 +3,16 @@
 ---
 apiVersion: security.istio.io/v1
 kind: RequestAuthentication
-{{ include "kitapp.gateway.policyMetadata" (dict "root" $ "name" $authName) }}
+metadata:
+  name: {{ printf "%s-%s" (include "kitapp.name" $) $authName | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    {{- include "kitapp.labels" $ | nindent 4 }}
 spec:
-  {{- include "kitapp.gateway.serviceTargetRefs" $ | nindent 2 }}
+  targetRefs:
+    - name: {{ include "kitapp.name" $ | quote }}
+      kind: Service
+      group: ""
   jwtRules:
     {{- toYaml $auth.jwtRules | nindent 4 }}
 {{- end }}

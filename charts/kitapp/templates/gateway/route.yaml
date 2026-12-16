@@ -3,7 +3,11 @@
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: {{ $r.type }}
-{{ include "kitapp.gateway.metadata" (dict "root" $ "route" $r) }}
+metadata:
+  name: {{ $r.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "kitapp.labels" $ | nindent 4 }}
 spec:
   parentRefs:
     {{- if $r.sectionName }}

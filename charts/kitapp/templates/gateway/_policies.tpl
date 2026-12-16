@@ -24,21 +24,3 @@ Returns YAML; use with fromYaml.
 {{- end -}}
 {{- toYaml $out -}}
 {{- end -}}
-
-{{/*
-metadata and targetRefs for a policy targeting the chart's own Service. Takes a dict with "root" and "name".
-*/}}
-{{- define "kitapp.gateway.policyMetadata" -}}
-metadata:
-  name: {{ printf "%s-%s" (include "kitapp.name" .root) .name | quote }}
-  namespace: {{ .root.Release.Namespace | quote }}
-  labels:
-    {{- include "kitapp.labels" .root | nindent 4 }}
-{{- end -}}
-
-{{- define "kitapp.gateway.serviceTargetRefs" -}}
-targetRefs:
-  - name: {{ include "kitapp.name" . | quote }}
-    kind: Service
-    group: ""
-{{- end -}}
