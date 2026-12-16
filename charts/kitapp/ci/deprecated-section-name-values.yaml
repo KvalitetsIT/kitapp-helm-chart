@@ -1,0 +1,15 @@
+# Covers the deprecated route.gateway.sectionName until it is removed.
+image:
+  repository: docker.io/mccutchen/go-httpbin
+  tag: "2.23.0"
+
+applicationPort:
+  name: http
+  port: 8080
+
+route:
+  enabled: true
+  hostnames:
+    - my-app.example.com
+  gateway:
+    sectionName: https

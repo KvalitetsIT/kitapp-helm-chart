@@ -1,0 +1,10 @@
+{{- /* Helm has no template warnings, so deprecations are printed here. helm install/upgrade prints them; Argo CD does not. */ -}}
+{{- if and .Values.route.enabled .Values.route.gateway.sectionName }}
+DEPRECATED: route.gateway.sectionName will be removed in a future major version. Use route.parentRefs instead:
+
+  route:
+    parentRefs:
+      - name: {{ .Values.route.gateway.name }}
+        namespace: {{ .Values.route.gateway.namespace }}
+        sectionName: {{ .Values.route.gateway.sectionName }}
+{{- end -}}

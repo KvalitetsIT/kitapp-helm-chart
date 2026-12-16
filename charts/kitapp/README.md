@@ -123,7 +123,7 @@ Small generic Helm chart for deploying a Kubernetes application as a Deployment.
 | route.gateway | object | see values.yaml | Gateway attachment settings. |
 | route.gateway.name | string | ingressgateway | Name of the Gateway to attach to. |
 | route.gateway.namespace | string | istio-ingress | Namespace of the Gateway. |
-| route.gateway.sectionName | string | "" | If set, skip ListenerSet creation and attach the route directly to this Gateway listener section. |
+| route.gateway.sectionName | string | "" | Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future major version. If set, skip ListenerSet creation and attach the route directly to this Gateway listener section. |
 | route.parentRefs | list | [] | Gateway API parentRefs, rendered as is into the route. When set, no ListenerSet is created and `gateway` is not used. Lets one route attach to several listeners; each hostname is served by its most specific listener. Entries for a Gateway must set `sectionName` or `port`. |
 | route.clusterIssuer | string | letsencrypt-prod-istio | Cert-manager ClusterIssuer for auto-TLS on the ListenerSet. HTTPRoute only. |
 | route.rules | list | [] | Explicit HTTPRoute rules prepended before the catch-all. HTTPRoute only. |
@@ -466,20 +466,22 @@ route:
     - app.local
 ```
 
-To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.gateway.sectionName`:
+To skip ListenerSet creation and attach directly to an existing Gateway listener, set `route.parentRefs`.
+It is rendered as is into the route, so no ListenerSet is created and `route.gateway` is not used:
 
 ```yaml
 route:
-  gateway:
-    sectionName: https-my-app
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      sectionName: https
 ```
 
 ### Several Gateway listeners
 
 When the hostnames belong to different listeners, for example an internal and a public domain with their own
-wildcard certificates, set `route.parentRefs`. It is rendered as is into the route, so one route attaches to
-several listeners, and each hostname is served by its most specific listener. No ListenerSet is created and
-`route.gateway` is not used.
+wildcard certificates, one route can attach to all of them. A parentRef with `port: 443` attaches to every
+listener on that port, and each hostname is served by its most specific listener:
 
 ```yaml
 image:
@@ -498,15 +500,33 @@ route:
   parentRefs:
     - name: ingressgateway
       namespace: istio-ingress
-      sectionName: https-internal
-    - name: ingressgateway
-      namespace: istio-ingress
-      sectionName: https-public
+      port: 443
 ```
 
-Instead of naming each listener, a single entry with `port: 443` attaches to every listener on that port.
-Each entry for a Gateway must set `sectionName` or `port`: a bare reference also binds to plain-HTTP listeners.
-`route.parentRefs` cannot be combined with `route.gateway.sectionName`.
+To attach to specific listeners instead, add one entry per listener with its `sectionName`. On the shared gateway,
+`https` is the default 443 listener and other 443 listeners are named after their domain, e.g. `https-example-com`.
+
+Each entry for a Gateway must set `sectionName` or `port`, otherwise the route also attaches to the Gateway's
+HTTP listener. `route.parentRefs` cannot be combined with `route.gateway.sectionName`.
+
+### Deprecated: route.gateway.sectionName
+
+`route.gateway.sectionName` is deprecated and will be removed in a future major version. Use `route.parentRefs`
+instead. `helm install` and `helm upgrade` print a notice with the replacement when it is set.
+
+```yaml
+# Before
+route:
+  gateway:
+    sectionName: https
+
+# After
+route:
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      sectionName: https
+```
 
 ### TLSRoute
 

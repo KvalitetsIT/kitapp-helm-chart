@@ -413,7 +413,8 @@ route:
     # @default -- istio-ingress
     # @section -- Route
     namespace: istio-ingress
-    # -- If set, skip ListenerSet creation and attach the route directly to this Gateway listener section.
+    # -- Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future major version.
+    # If set, skip ListenerSet creation and attach the route directly to this Gateway listener section.
     # @default -- ""
     # @section -- Route
     sectionName: ""

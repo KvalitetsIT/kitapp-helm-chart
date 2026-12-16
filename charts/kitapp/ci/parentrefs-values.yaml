@@ -14,7 +14,4 @@ route:
   parentRefs:
     - name: ingressgateway
       namespace: istio-ingress
-      sectionName: https-internal
-    - name: ingressgateway
-      namespace: istio-ingress
-      sectionName: https-public
+      port: 443

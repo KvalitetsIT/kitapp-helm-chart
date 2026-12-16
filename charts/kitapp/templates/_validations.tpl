@@ -92,7 +92,7 @@
       {{- range .Values.route.parentRefs -}}
         {{- /* A Gateway parentRef without sectionName or port also binds to plain-HTTP listeners, where an exact hostname wins over an HTTPS redirect catch-all and serves the app over HTTP. */ -}}
         {{- if and (eq (.kind | default "Gateway") "Gateway") (not .sectionName) (not .port) -}}
-          {{- fail (printf "values.route.parentRefs entry for Gateway '%s' must set sectionName or port" (.name | default "")) -}}
+          {{- fail (printf "values.route.parentRefs entry for Gateway '%s' must set sectionName or port, otherwise the route also attaches to the Gateway's HTTP listener" (.name | default "")) -}}
         {{- end -}}
       {{- end -}}
     {{- else if not .Values.route.gateway.name -}}
